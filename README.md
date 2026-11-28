@@ -32,7 +32,8 @@ Omarchy's rules. I wanted it entirely on the keyboard.
   and fade out while the video plays.
 - **No black bars when floating.** However a floating video window is resized,
   it snaps to the video's shape. In a tile, the layout sets the shape, so `c`
-  crops the video to fill it.
+  zooms the video to fill it, cutting away at most 20% of the picture: a
+  near-16:9 tile fills completely, a tall one still shows most of the video.
 - **Reuses one window.** Opening another video replaces the current one,
   keeping the window's place and its floating or tiled state.
 
@@ -53,7 +54,7 @@ In the video window:
 | Click or drag the red bar | Seek |
 | Click the speaker | Mute |
 | `Space`, `←` / `→`, `m` | Pause, seek, mute |
-| `c` | Crop the video to fill a tile, or fit it again |
+| `c` | Zoom to fill a tile (cropping at most 20%), or fit it again |
 | `q` | Close |
 | `Super + drag` | Move the window when floating |
 
@@ -101,7 +102,7 @@ yt-dlp and draws nothing but the video.
 | `bin/yt-tile-float` | Toggles picture-in-picture: float, size to the video, park in the corner, pin, or undo all of that |
 | `hypr/yt_tile.lua` | Hyprland keybindings and window rule, plus the `Super + F` and `Super + arrows` wrappers |
 | `mpv/yt-tile-osc.lua` | The on-screen controls, replacing mpv's own |
-| `mpv/yt-tile-fit.lua` | Snaps a floating window to the video's shape; the `c` crop toggle |
+| `mpv/yt-tile-fit.lua` | Snaps a floating window to the video's shape; the `c` crop toggle and its 20% cap (`MAX_CROP`) |
 | `mpv/yt-tile.conf` | mpv options |
 
 In a browser window, `Super + Alt + Y` first sends `Alt + Shift + L` to
