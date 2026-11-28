@@ -1,0 +1,57 @@
+#!/bin/bash
+# yt-tile: play a video URL in a borderless mpv window that tiles like any
+# other window and shows nothing but the video.
+#
+#   yt-tile [URL]   play URL, or the URL on the clipboard when none is given
+#   yt-tile --new   [URL] open a second window instead of reusing the open one
+#
+# The Hyprland binding (hypr/yt_tile.lua) copies the focused browser tab's URL
+# to the clipboard first, so the clipboard is where the URL usually comes from.
+
+set -euo pipefail
+
+APP_ID="yt-tile"
+SOCKET="${XDG_RUNTIME_DIR:-/tmp}/yt-tile.sock"
+# mpv options live beside this script, so uwsm-app can't mangle ${...} in them.
+MPV_DIR="$(dirname "$(readlink -f "$0")")/../mpv"
+
+notify() {
+  notify-send -a "Video tile" -i video-x-generic "Video tile" "$1" 2>/dev/null || true
+}
+
+new_window=false
+if [[ ${1:-} == "--new" ]]; then
+  new_window=true
+  shift
+fi
+
+url="${1:-$(wl-paste --no-newline 2>/dev/null || true)}"
+# Trim whitespace a copied link sometimes carries.
+url="$(printf '%s' "$url" | tr -d '[:space:]')"
+
+if [[ ! $url =~ ^https?:// ]]; then
+  notify "No video link found. Copy a YouTube link, or focus the browser tab, then try again."
+  exit 1
+fi
+
+# Reuse the open video window, so it keeps its place, size and float state.
+if ! $new_window && [[ -S $SOCKET ]] &&
+  printf '%s\n' "$(jq -cn --arg u "$url" '{command: ["loadfile", $u, "replace"]}')" |
+  socat -t 2 - "UNIX-CONNECT:$SOCKET" 2>/dev/null | grep -q '"error":"success"'; then
+  addr=$(hyprctl clients -j | jq -r --arg id "$APP_ID" 'map(select(.class == $id)) | .[0].address // empty')
+  [[ -n $addr ]] && hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null 2>&1 || true
+  exit 0
+fi
+
+ipc=()
+$new_window || ipc=(--input-ipc-server="$SOCKET")
+
+exec setsid uwsm-app -- mpv \
+  --wayland-app-id="$APP_ID" \
+  --force-window=immediate \
+  --include="$MPV_DIR/yt-tile.conf" \
+  --script="$MPV_DIR/yt-tile-osc.lua" \
+  --script="$MPV_DIR/yt-tile-fit.lua" \
+  --no-terminal \
+  "${ipc[@]}" \
+  -- "$url"

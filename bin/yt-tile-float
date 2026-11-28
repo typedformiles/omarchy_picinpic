@@ -1,0 +1,67 @@
+#!/bin/bash
+# yt-tile-float: toggle the video tile between tiled and a small floating
+# window pinned to every workspace, parked in a corner.
+#
+#   yt-tile-float [WIDTH] [MARGIN]   defaults: 640 wide, 40px from the edges
+#
+# It acts on the focused window when that is the video tile, otherwise on the
+# first video tile it finds, so it works from any workspace.
+
+set -euo pipefail
+
+APP_ID="yt-tile"
+width=${1:-640}
+margin=${2:-40}
+
+dispatch() { hyprctl dispatch "$1" >/dev/null; }
+
+active=$(hyprctl activewindow -j 2>/dev/null || echo '{}')
+if [[ $(jq -r '.class // empty' <<<"$active") == "$APP_ID" ]]; then
+  win=$active
+else
+  win=$(hyprctl clients -j | jq -c --arg id "$APP_ID" 'map(select(.class == $id)) | .[0] // empty')
+fi
+
+if [[ -z $win ]]; then
+  notify-send -a "Video tile" "Video tile" "No video tile is open. Start one with Super+Alt+Y." 2>/dev/null || true
+  exit 1
+fi
+
+addr=$(jq -r '.address' <<<"$win")
+target="address:$addr"
+
+if [[ $(jq -r '.pinned' <<<"$win") == "true" || $(jq -r '.floating' <<<"$win") == "true" ]]; then
+  # Back into the tiling layout, on whichever workspace you are on now.
+  [[ $(jq -r '.pinned' <<<"$win") == "true" ]] && dispatch "hl.dsp.window.pin({ window = \"$target\" })"
+  workspace=$(hyprctl activeworkspace -j | jq -r '.id')
+  dispatch "hl.dsp.window.move({ workspace = \"$workspace\", follow = false, window = \"$target\" })"
+  dispatch "hl.dsp.window.float({ window = \"$target\", action = \"off\" })"
+  dispatch "hl.dsp.focus({ window = \"$target\" })"
+  exit 0
+fi
+
+# Size the float to the video's own shape (16:9 if mpv can't say yet).
+read -r vw vh < <(
+  echo '{"command":["get_property","video-params"]}' |
+    socat -t 1 - "UNIX-CONNECT:${XDG_RUNTIME_DIR:-/tmp}/yt-tile.sock" 2>/dev/null |
+    jq -r '.data | "\(.dw // 16) \(.dh // 9)"' 2>/dev/null || echo "16 9"
+)
+[[ ${vw:-0} -gt 0 && ${vh:-0} -gt 0 ]] || { vw=16; vh=9; }
+height=$((width * vh / vw))
+
+# Top-right corner of the monitor the window is on, clear of the bar.
+monitor_id=$(jq -r '.monitor' <<<"$win")
+read -r mx my mw mh reserved_top reserved_right < <(
+  hyprctl monitors -j | jq -r --argjson id "$monitor_id" '
+    .[] | select(.id == $id)
+    | (if (.transform % 2) == 1 then [.height, .width] else [.width, .height] end) as [$w, $h]
+    | "\(.x) \(.y) \(($w / .scale) | floor) \(($h / .scale) | floor) \(.reserved[1]) \(.reserved[2])"'
+)
+x=$((mx + mw - reserved_right - width - margin))
+y=$((my + reserved_top + margin))
+
+dispatch "hl.dsp.window.float({ window = \"$target\", action = \"on\" })"
+dispatch "hl.dsp.window.resize({ window = \"$target\", x = $width, y = $height })"
+dispatch "hl.dsp.window.move({ window = \"$target\", x = $x, y = $y })"
+dispatch "hl.dsp.window.pin({ window = \"$target\" })"
+dispatch "hl.dsp.window.alter_zorder({ window = \"$target\", mode = \"top\" })"
