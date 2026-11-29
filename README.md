@@ -44,8 +44,8 @@ put it back in a tile.
 
 - **Opens the video you're watching in its own window.** From a YouTube tab,
   or Omarchy's YouTube web app (`Super + Shift + Y`), press `Super + Alt + Y`.
-  It starts from the beginning, or from the time in the link if it has one
-  (`&t=…`). From anywhere else, it plays a YouTube link you've copied.
+  It carries on from where you were and pauses the browser's copy. From
+  anywhere else, it plays a YouTube link you've copied.
 - **Fills the tile and nothing else.** No page, no sidebar. The video resizes
   with the tile as the layout changes.
 - **Picture-in-picture from the keyboard.** `Super + Alt + P` floats the video
@@ -209,12 +209,20 @@ The video plays in [mpv](https://mpv.io/), which streams YouTube through
 | `mpv/yt-tile.conf` | mpv options |
 
 In a browser window, `Super + Alt + Y` first sends `Alt + Shift + L` to
-Omarchy's Copy URL extension, which puts the tab's URL on the clipboard. That's
-the page's address, so it carries no playback position unless the link had one. `yt-tile` waits up to 1.5 seconds for it to answer; if the
-browser doesn't, it says so and puts your clipboard back, rather than playing
-whatever was copied before. Web app windows such as `Super + Shift + Y`'s
-YouTube are recognised by their window class (`chrome-…`), since they lack
-Omarchy's browser tag.
+Omarchy's Copy URL extension, which puts the tab's URL on the clipboard.
+`yt-tile` waits up to 1.5 seconds for it to answer; if the browser doesn't, it
+says so and puts your clipboard back, rather than playing whatever was copied
+before. Web app windows such as `Super + Shift + Y`'s YouTube are recognised
+by their window class (`chrome-…`), since they lack Omarchy's browser tag.
+
+The URL is only the page's address, so the playback position comes from the
+browser's media controls instead. Chromium-based browsers publish what's
+playing over MPRIS, the desktop's media-player interface, as
+`org.mpris.MediaPlayer2.chromium.instance<pid>`. `yt-tile` finds the one
+belonging to the focused window, checks its title matches the window's, pauses
+it, and starts mpv at its position. If no matching player turns up (nothing is
+playing, or the video is in another tab), the video starts from the
+beginning.
 
 ## Options
 
@@ -239,8 +247,6 @@ Omarchy's browser tag.
   when it's installed, and in your default browser otherwise. In Chrome,
   `Super + Alt + Y` still works from a normal tab. Chromium keeps its own
   sign-ins, so sign in to YouTube there once.
-- The browser tab keeps playing after the video opens in its own window, so
-  pause it there.
 - A tile's shape comes from the layout, so a tile that doesn't match the
   video's shape shows black bars unless you crop with `c`.
 

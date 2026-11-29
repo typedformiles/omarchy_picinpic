@@ -68,8 +68,36 @@ copy_tab_url() {
   return 1
 }
 
+# Pause the focused browser window's video and print its position in whole
+# seconds, so the video tile carries on from there. Chromium-based browsers
+# publish their playing media over MPRIS as ...chromium.instance<pid>, with the
+# position and title but not the URL. The title has to match the window's, so
+# a video playing in another tab or window is left alone.
+pause_browser_video() {
+  local win pid title player meta position
+  local iface=org.mpris.MediaPlayer2.Player path=/org/mpris/MediaPlayer2
+  win=$(hyprctl activewindow -j 2>/dev/null) || return 0
+  pid=$(jq -r '.pid // empty' <<<"$win")
+  title=$(jq -r '.title // empty' <<<"$win")
+  [[ -n $pid ]] || return 0
+  player="org.mpris.MediaPlayer2.chromium.instance$pid"
+
+  meta=$(busctl --user --json=short get-property "$player" "$path" "$iface" Metadata 2>/dev/null |
+    jq -r '.data["xesam:title"].data // empty') || return 0
+  [[ -n $meta && $title == *"$meta"* ]] || return 0
+
+  if [[ $(busctl --user get-property "$player" "$path" "$iface" PlaybackStatus 2>/dev/null) == *Playing* ]]; then
+    busctl --user call "$player" "$path" "$iface" Pause 2>/dev/null || true
+  fi
+  position=$(busctl --user get-property "$player" "$path" "$iface" Position 2>/dev/null) || return 0
+  position=${position#x }
+  [[ $position =~ ^[0-9]+$ ]] && printf '%d' $((position / 1000000))
+  return 0
+}
+
 new_window=false
 from_browser=false
+start=""
 while [[ ${1:-} == --* ]]; do
   case $1 in
   --new) new_window=true ;;
@@ -93,6 +121,7 @@ elif $from_browser; then
     exit 1
   fi
   url=$(first_link "$tab")
+  start=$(pause_browser_video || true)
 else
   url=$(first_link "$(clipboard_text)")
 fi
@@ -102,17 +131,22 @@ if [[ -z $url ]]; then
   exit 1
 fi
 
+# Start where the browser left off, when it said where that was.
+start_opt=""
+[[ $start =~ ^[0-9]+$ && $start -gt 0 ]] && start_opt="start=$start"
+
 # Reuse the open video window, so it keeps its place, size and float state.
 if ! $new_window && [[ -S $SOCKET ]] &&
-  printf '%s\n' "$(jq -cn --arg u "$url" '{command: ["loadfile", $u, "replace"]}')" |
+  printf '%s\n' "$(jq -cn --arg u "$url" --arg o "$start_opt" '{command: ["loadfile", $u, "replace", -1, $o]}')" |
   socat -t 2 - "UNIX-CONNECT:$SOCKET" 2>/dev/null | grep -q '"error":"success"'; then
   addr=$(hyprctl clients -j | jq -r --arg id "$APP_ID" 'map(select(.class == $id)) | .[0].address // empty')
   [[ -n $addr ]] && hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null 2>&1 || true
   exit 0
 fi
 
-ipc=()
-$new_window || ipc=(--input-ipc-server="$SOCKET")
+opts=()
+$new_window || opts=(--input-ipc-server="$SOCKET")
+[[ -n $start_opt ]] && opts+=(--"$start_opt")
 
 exec setsid uwsm-app -- mpv \
   --wayland-app-id="$APP_ID" \
@@ -122,5 +156,5 @@ exec setsid uwsm-app -- mpv \
   --script="$MPV_DIR/yt-tile-fit.lua" \
   --script="$MPV_DIR/yt-tile-errors.lua" \
   --no-terminal \
-  "${ipc[@]}" \
+  "${opts[@]}" \
   -- "$url"
