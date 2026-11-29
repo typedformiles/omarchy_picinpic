@@ -1,0 +1,23 @@
+#!/bin/bash
+# yt-tile-youtube: open the YouTube web app (Super+Shift+Y) in Chromium when
+# it's installed, so Super+Alt+Y can read the video's URL from it.
+#
+#   yt-tile-youtube [URL]   default: https://youtube.com/
+#
+# Google Chrome, Omarchy's default browser since 4.6, doesn't pass extension
+# shortcuts to web app windows, so the Copy URL extension (Alt+Shift+L) never
+# hears the key there. Chromium does. Without Chromium this opens the web app in
+# the default browser, as Omarchy would.
+
+set -euo pipefail
+
+url="${1:-https://youtube.com/}"
+
+if ! command -v chromium >/dev/null; then
+  exec omarchy-launch-webapp "$url"
+fi
+
+# Hand it to a running Chromium if there is one, as omarchy-launch-webapp does.
+if ! omarchy-cmd-browser-handoff chromium --app="$url" 2>/dev/null; then
+  exec setsid uwsm-app -- chromium --app="$url"
+fi

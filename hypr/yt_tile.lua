@@ -27,17 +27,11 @@ local function is_browser(window)
 end
 
 local function open_video_tile()
+  -- In a browser, yt-tile asks Omarchy's Copy URL extension for the tab's URL
+  -- (Alt+Shift+L, with explicit mods so the held Super+Alt stays out of the
+  -- chord) and waits for it, rather than trusting a stale clipboard.
   if is_browser(hl.get_active_window()) then
-    -- Omarchy's bundled Copy URL extension puts the tab's URL on the clipboard
-    -- on Alt+Shift+L. Explicit mods keep the held Super+Alt out of the chord.
-    hl.dispatch(hl.dsp.send_key_state({ mods = "ALT SHIFT", key = "L", state = "down" }))
-    hl.timer(function()
-      hl.dispatch(hl.dsp.send_key_state({ mods = "ALT SHIFT", key = "L", state = "up" }))
-    end, { timeout = 50, type = "oneshot" })
-    -- Give the extension a moment to write the clipboard.
-    hl.timer(function()
-      hl.exec_cmd(bin .. "yt-tile")
-    end, { timeout = 400, type = "oneshot" })
+    hl.exec_cmd(bin .. "yt-tile --from-browser")
   else
     hl.exec_cmd(bin .. "yt-tile")
   end
@@ -46,6 +40,10 @@ end
 o.bind_commands[open_video_tile] = bin .. "yt-tile"
 o.bind("SUPER + ALT + Y", "Video tile (browser tab or clipboard link)", open_video_tile)
 o.bind("SUPER + ALT + P", "Video tile: float & pin / tile", bin .. "yt-tile-float")
+
+-- Chrome web apps ignore extension shortcuts, so Copy URL can't read them:
+-- open Omarchy's YouTube web app in Chromium instead, when it's installed.
+o.rebind("SUPER + SHIFT + Y", "YouTube", bin .. "yt-tile-youtube")
 
 -- Tiles by default; keep the video's shape when resized as a float.
 o.window("^yt-tile$", { keep_aspect_ratio = true })

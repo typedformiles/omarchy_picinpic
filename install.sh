@@ -6,7 +6,7 @@ repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 hypr="$HOME/.config/hypr"
 
 mkdir -p "$HOME/.local/bin"
-for script in yt-tile yt-tile-float; do
+for script in yt-tile yt-tile-float yt-tile-youtube; do
   ln -sfn "$repo/bin/$script" "$HOME/.local/bin/$script"
 done
 

@@ -2,11 +2,12 @@
 # yt-tile: play a video URL in a borderless mpv window that tiles like any
 # other window and shows nothing but the video.
 #
-#   yt-tile [URL]   play URL, or the URL on the clipboard when none is given
-#   yt-tile --new   [URL] open a second window instead of reusing the open one
+#   yt-tile [URL]          play URL, or the link on the clipboard
+#   yt-tile --new [URL]    open a second window instead of reusing the open one
+#   yt-tile --from-browser play the focused browser tab's URL
 #
-# The Hyprland binding (hypr/yt_tile.lua) copies the focused browser tab's URL
-# to the clipboard first, so the clipboard is where the URL usually comes from.
+# The Hyprland binding (hypr/yt_tile.lua) uses --from-browser when a browser
+# window is focused, and falls back to the clipboard everywhere else.
 
 set -euo pipefail
 
@@ -19,17 +20,84 @@ notify() {
   notify-send -a "Video tile" -i video-x-generic "Video tile" "$1" 2>/dev/null || true
 }
 
+# The clipboard as plain text, or nothing when it holds no text (a copied image
+# offers only image and HTML types, which must not be read as a link).
+clipboard_text() {
+  local type
+  type=$(wl-paste --list-types 2>/dev/null |
+    grep -m1 -xE 'text/plain;charset=utf-8|text/plain|UTF8_STRING|STRING|TEXT') || return 0
+  wl-paste --no-newline --type "$type" 2>/dev/null || true
+}
+
+# The first link in some text, so a copied "link + title" still works.
+first_link() {
+  grep -oE -m1 'https?://[^[:space:]]+' <<<"$1" | head -n1 || true
+}
+
+# Ask Omarchy's Copy URL browser extension (Alt+Shift+L) for the focused tab's
+# URL. A marker goes on the clipboard first, so a browser that ignores the key
+# isn't mistaken for one that answered; the old clipboard is put back if so.
+copy_tab_url() {
+  local saved type marker clip
+  saved=$(mktemp)
+  type=$(wl-paste --list-types 2>/dev/null | head -n1 || true)
+  [[ -n $type ]] && wl-paste --no-newline --type "$type" >"$saved" 2>/dev/null
+
+  marker="yt-tile-waiting-$$"
+  printf "%s" "$marker" | wl-copy >/dev/null 2>&1
+  hyprctl dispatch 'hl.dsp.send_key_state({ mods = "ALT SHIFT", key = "L", state = "down" })' >/dev/null
+  sleep 0.05
+  hyprctl dispatch 'hl.dsp.send_key_state({ mods = "ALT SHIFT", key = "L", state = "up" })' >/dev/null
+
+  for _ in {1..15}; do
+    clip=$(clipboard_text)
+    if [[ -n $clip && $clip != "$marker" ]]; then
+      rm -f "$saved"
+      printf '%s' "$clip"
+      return 0
+    fi
+    sleep 0.1
+  done
+
+  if [[ -n $type ]]; then
+    wl-copy --type "$type" <"$saved" >/dev/null 2>&1
+  else
+    wl-copy --clear >/dev/null 2>&1
+  fi
+  rm -f "$saved"
+  return 1
+}
+
 new_window=false
-if [[ ${1:-} == "--new" ]]; then
-  new_window=true
+from_browser=false
+while [[ ${1:-} == --* ]]; do
+  case $1 in
+  --new) new_window=true ;;
+  --from-browser) from_browser=true ;;
+  --) shift && break ;;
+  *) break ;;
+  esac
   shift
+done
+
+if [[ -n ${1:-} ]]; then
+  url=$(first_link "$1")
+elif $from_browser; then
+  if ! tab=$(copy_tab_url); then
+    if command -v chromium >/dev/null; then
+      hint="Reopen YouTube with Super+Shift+Y, which uses Chromium, or open the video in a browser tab."
+    else
+      hint="Install Chromium (omarchy install browser chromium) for Super+Shift+Y's YouTube, or open the video in a browser tab."
+    fi
+    notify "Couldn't read this window's URL: Chrome web apps ignore the Copy URL shortcut. $hint"
+    exit 1
+  fi
+  url=$(first_link "$tab")
+else
+  url=$(first_link "$(clipboard_text)")
 fi
 
-url="${1:-$(wl-paste --no-newline 2>/dev/null || true)}"
-# Trim whitespace a copied link sometimes carries.
-url="$(printf '%s' "$url" | tr -d '[:space:]')"
-
-if [[ ! $url =~ ^https?:// ]]; then
+if [[ -z $url ]]; then
   notify "No video link found. Copy a YouTube link, or focus the browser tab, then try again."
   exit 1
 fi
@@ -52,6 +120,7 @@ exec setsid uwsm-app -- mpv \
   --include="$MPV_DIR/yt-tile.conf" \
   --script="$MPV_DIR/yt-tile-osc.lua" \
   --script="$MPV_DIR/yt-tile-fit.lua" \
+  --script="$MPV_DIR/yt-tile-errors.lua" \
   --no-terminal \
   "${ipc[@]}" \
   -- "$url"

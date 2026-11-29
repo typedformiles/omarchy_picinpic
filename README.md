@@ -70,7 +70,8 @@ cd ~/Omarchy-Dynamic-Youtube
 
 The installer:
 
-- links `bin/yt-tile` and `bin/yt-tile-float` into `~/.local/bin`
+- links `bin/yt-tile`, `bin/yt-tile-float` and `bin/yt-tile-youtube` into
+  `~/.local/bin`
 - links `hypr/yt_tile.lua` into `~/.config/hypr`
 - adds `require("hypr.yt_tile")` to the end of `~/.config/hypr/hyprland.lua`,
   backing the file up first
@@ -85,12 +86,17 @@ is; edits to it take effect straight away. It's safe to run again.
 ### Requirements
 
 - Omarchy with the Lua Hyprland config (`~/.config/hypr/hyprland.lua`).
-  Developed on Omarchy 4.5 with Hyprland 0.56. Older Omarchy releases that
-  use `hyprland.conf` will need the bindings translated.
+  Developed on Omarchy 4.5 with Hyprland 0.56, and works on Omarchy 4.6 with
+  Hyprland 0.57. Older Omarchy releases that use `hyprland.conf` will need the
+  bindings translated.
 - `mpv`, `yt-dlp`, `socat`, `jq` and `wl-clipboard`, all included in Omarchy.
-- Chromium (or another Chromium-based browser) with Omarchy's bundled Copy
-  URL extension, for grabbing the current tab's video. Copying a link by hand
-  works with any browser.
+- A Chromium-based browser with Omarchy's bundled Copy URL extension, for
+  grabbing the current tab's video. Copying a link by hand works with any
+  browser.
+- Chromium, for grabbing the video from the YouTube web app
+  (`Super + Shift + Y`) when your default browser is Google Chrome, as it is
+  from Omarchy 4.6. Install it with `omarchy install browser chromium`. See
+  [Known limits](#known-limits).
 
 ## Keybindings
 
@@ -98,6 +104,7 @@ is; edits to it take effect straight away. It's safe to run again.
 | --- | --- |
 | `Super + Alt + Y` | Open the focused browser tab's video, or a copied link, in the video window |
 | `Super + Alt + P` | Toggle picture-in-picture: floating and pinned to every workspace, or back to a tile |
+| `Super + Shift + Y` | Omarchy's YouTube web app, opened in Chromium when it's installed (see below) |
 | `Super + F` | Fullscreen. Wrapped so it also works on a pinned window (see below) |
 | `Super + arrows` | Move focus. Wrapped so it also reaches into and out of floating windows (see below) |
 
@@ -152,16 +159,20 @@ The video plays in [mpv](https://mpv.io/), which streams YouTube through
 | --- | --- |
 | `bin/yt-tile` | Starts mpv with the Wayland app id `yt-tile` and an IPC socket, or hands the URL to the video window already open |
 | `bin/yt-tile-float` | Toggles picture-in-picture: float, size to the video, park in the corner, pin, or undo all of that |
+| `bin/yt-tile-youtube` | Opens the YouTube web app in Chromium if it's installed, otherwise in the default browser |
 | `hypr/yt_tile.lua` | Hyprland keybindings and window rule, plus the `Super + F` and `Super + arrows` wrappers |
 | `mpv/yt-tile-osc.lua` | The on-screen controls, replacing mpv's own |
 | `mpv/yt-tile-fit.lua` | Snaps a floating window to the video's shape; the `c` crop toggle and its 20% cap (`MAX_CROP`) |
+| `mpv/yt-tile-errors.lua` | Says why in a notification when a link can't be played |
 | `mpv/yt-tile.conf` | mpv options |
 
 In a browser window, `Super + Alt + Y` first sends `Alt + Shift + L` to
 Omarchy's Copy URL extension, which puts the tab's URL, timestamp included, on
-the clipboard. Web app windows such as `Super + Shift + Y`'s YouTube are
-recognised by their window class (`chrome-…`), since they lack Omarchy's
-browser tag.
+the clipboard. `yt-tile` waits up to 1.5 seconds for it to answer; if the
+browser doesn't, it says so and puts your clipboard back, rather than playing
+whatever was copied before. Web app windows such as `Super + Shift + Y`'s
+YouTube are recognised by their window class (`chrome-…`), since they lack
+Omarchy's browser tag.
 
 ## Options
 
@@ -179,6 +190,13 @@ browser tag.
 
 - Grabbing the current tab needs a Chromium-based browser with Omarchy's Copy
   URL extension. With Firefox, copy the link and press `Super + Alt + Y`.
+- Google Chrome doesn't pass extension shortcuts to web app windows, so the
+  Copy URL extension can't read a Chrome web app's URL (Omarchy's own
+  `Alt + Shift + L` doesn't work there either). Chromium's web apps don't have
+  this problem, so `Super + Shift + Y` opens the YouTube web app in Chromium
+  when it's installed, and in your default browser otherwise. In Chrome,
+  `Super + Alt + Y` still works from a normal tab. Chromium keeps its own
+  sign-ins, so sign in to YouTube there once.
 - The browser tab keeps playing after the video opens in its own window, so
   pause it there.
 - A tile's shape comes from the layout, so a tile that doesn't match the
