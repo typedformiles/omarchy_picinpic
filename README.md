@@ -7,6 +7,8 @@ picture-in-picture overlay on every workspace with one keyboard shortcut.
 Built for [Omarchy](https://omarchy.org/) (Hyprland), using mpv and yt-dlp,
 which Omarchy already ships.
 
+![A YouTube video filling the bottom-left tile of an Omarchy desktop, beside a browser and two terminals](docs/images/tile.jpg)
+
 ## Why
 
 YouTube's page doesn't suit a tiling window manager. As a tile gets smaller,
@@ -19,12 +21,31 @@ Picture-in-picture had the same problem. The browser's version needs right
 clicks on the player, then gives you a window that doesn't follow Omarchy's
 rules. I wanted it entirely on the keyboard.
 
+## In action
+
+**Before:** YouTube's web app in a tile (top right). The video is a small box
+in a page of search bars, titles and buttons.
+
+![Before: YouTube's web app in the top-right tile, the video a small box inside the page](docs/images/before.jpg)
+
+**After:** the video tile, which is nothing but the video. Make the tile
+narrower and the video still fills it, with controls that fade out once you
+stop moving the mouse.
+
+![After: a narrower video tile at the bottom left, still filled by the video](docs/images/tile-small.jpg)
+
+**Picture-in-picture:** `Super + Alt + P` floats the video in the top-right
+corner, sized to its shape and pinned to every workspace. Press it again to
+put it back in a tile.
+
+![Picture-in-picture: the video floating in the top-right corner over a terminal](docs/images/pip.jpg)
+
 ## What it does
 
 - **Opens the video you're watching in its own window.** From a YouTube tab,
   or Omarchy's YouTube web app (`Super + Shift + Y`), press `Super + Alt + Y`.
-  It carries on from where you were. From anywhere else, it plays a YouTube
-  link you've copied.
+  It starts from the beginning, or from the time in the link if it has one
+  (`&t=…`). From anywhere else, it plays a YouTube link you've copied.
 - **Fills the tile and nothing else.** No page, no sidebar. The video resizes
   with the tile as the layout changes.
 - **Picture-in-picture from the keyboard.** `Super + Alt + P` floats the video
@@ -85,10 +106,10 @@ is; edits to it take effect straight away. It's safe to run again.
 
 ### Requirements
 
-- Omarchy with the Lua Hyprland config (`~/.config/hypr/hyprland.lua`).
-  Developed on Omarchy 4.5 with Hyprland 0.56, and works on Omarchy 4.6 with
-  Hyprland 0.57. Older Omarchy releases that use `hyprland.conf` will need the
-  bindings translated.
+- Omarchy 4.5 or 4.6, with the Lua Hyprland config
+  (`~/.config/hypr/hyprland.lua`). See [Omarchy versions](#omarchy-versions).
+  Older Omarchy releases that use `hyprland.conf` will need the bindings
+  translated.
 - `mpv`, `yt-dlp`, `socat`, `jq` and `wl-clipboard`, all included in Omarchy.
 - A Chromium-based browser with Omarchy's bundled Copy URL extension, for
   grabbing the current tab's video. Copying a link by hand works with any
@@ -97,6 +118,27 @@ is; edits to it take effect straight away. It's safe to run again.
   (`Super + Shift + Y`) when your default browser is Google Chrome, as it is
   from Omarchy 4.6. Install it with `omarchy install browser chromium`. See
   [Known limits](#known-limits).
+
+### Omarchy versions
+
+Developed on Omarchy 4.5 (Hyprland 0.56, mpv 0.41) and updated for Omarchy
+4.6, tested on its release candidate (Hyprland 0.57, mpv 0.42). Omarchy 4.6
+changed two things that the video tile now works around:
+
+- **Google Chrome is the default browser.** Chrome doesn't pass extension
+  shortcuts to web app windows, so Omarchy's Copy URL (`Alt + Shift + L`)
+  can't read the YouTube web app's URL there. `Super + Shift + Y` now opens
+  the YouTube web app in Chromium when it's installed, where Copy URL works.
+  A normal Chrome tab is fine either way.
+- **mpv 0.42 with Hyprland 0.57.** A window that exists before its video, as
+  the video tile's does, sets up colour management twice, and Hyprland closes
+  it with "CM Surface already exists" before the video starts.
+  `target-colorspace-hint=no` in `mpv/yt-tile.conf` avoids that.
+
+Both changes are written to be harmless on 4.5: Chromium is already the
+default browser there, so `Super + Shift + Y` opens the same web app as
+before, and mpv 0.41 has the same option. Since upgrading I've only been able
+to test on 4.6, so if something breaks on 4.5, please open an issue.
 
 ## Keybindings
 
@@ -167,8 +209,8 @@ The video plays in [mpv](https://mpv.io/), which streams YouTube through
 | `mpv/yt-tile.conf` | mpv options |
 
 In a browser window, `Super + Alt + Y` first sends `Alt + Shift + L` to
-Omarchy's Copy URL extension, which puts the tab's URL, timestamp included, on
-the clipboard. `yt-tile` waits up to 1.5 seconds for it to answer; if the
+Omarchy's Copy URL extension, which puts the tab's URL on the clipboard. That's
+the page's address, so it carries no playback position unless the link had one. `yt-tile` waits up to 1.5 seconds for it to answer; if the
 browser doesn't, it says so and puts your clipboard back, rather than playing
 whatever was copied before. Web app windows such as `Super + Shift + Y`'s
 YouTube are recognised by their window class (`chrome-…`), since they lack
