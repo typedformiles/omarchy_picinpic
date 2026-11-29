@@ -50,7 +50,7 @@ monitors and config tweaks. The smoothest install is to point your AI coding
 agent (Claude Code, or whichever you use) at this repo and let it fit the code
 to your machine. Something like:
 
-> Install https://github.com/typedformiles/omarchy_picinpic on my Omarchy
+> Install https://github.com/typedformiles/Omarchy-Dynamic-Youtube on my Omarchy
 > setup. Read the README and the code first. Check the keybindings it adds
 > and wraps against my existing bindings and tell me about any clashes, then
 > install it and test that it works.
@@ -63,8 +63,8 @@ picture-in-picture window, another corner.
 ### Manually
 
 ```sh
-git clone https://github.com/typedformiles/omarchy_picinpic.git ~/omarchy_picinpic
-cd ~/omarchy_picinpic
+git clone https://github.com/typedformiles/Omarchy-Dynamic-Youtube.git ~/Omarchy-Dynamic-Youtube
+cd ~/Omarchy-Dynamic-Youtube
 ./install.sh
 ```
 
